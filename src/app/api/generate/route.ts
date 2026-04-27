@@ -49,7 +49,7 @@ function extractTSX(text: string) {
 
 export async function POST(req: Request) {
   try {
-    const { prompt } = await req.json();
+    const { prompt, videoName } = await req.json();
 
     if (!prompt) {
       return NextResponse.json({ error: "Prompt is required" }, { status: 400 });
@@ -90,13 +90,16 @@ export async function POST(req: Request) {
       await fs.mkdir(projectsDir, { recursive: true });
     }
 
-    const safeName = "video_gen";
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const filename = `${safeName}_${timestamp}.tsx`;
+    const safeBase = videoName ? videoName.replace(/[^a-z0-9]/gi, '_').toLowerCase() : "ai_video";
+    const filename = `${safeBase}_${timestamp}.tsx`;
     const filepath = path.join(projectsDir, filename);
 
     await fs.writeFile(filepath, code, "utf-8");
 
     return NextResponse.json({ success: true, filepath, code });
   } catch (error: any) {
-    co
+    console.error("Generate error:", error);
+    return NextResponse.json({ error: error.message || "Failed to generate code" }, { status: 500 });
+  }
+}

@@ -10,6 +10,7 @@ export default function Home() {
   const [tab, setTab] = useState<TabType>("ai");
   const [prompt, setPrompt] = useState("");
   const [tsxCode, setTsxCode] = useState("");
+  const [videoName, setVideoName] = useState("");
   const [status, setStatus] = useState<RenderStatus>("idle");
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState("");
@@ -101,7 +102,7 @@ export default function Home() {
       const genRes = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ prompt, videoName }),
       });
       
       const genData = await genRes.json();
@@ -133,7 +134,7 @@ export default function Home() {
       const saveRes = await fetch("/api/save-tsx", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: tsxCode }),
+        body: JSON.stringify({ code: tsxCode, videoName }),
       });
       
       const saveData = await saveRes.json();
@@ -170,6 +171,18 @@ export default function Home() {
             </a>
           </div>
         </header>
+
+        <div className="input-wrapper fade-in" style={{ marginBottom: "1.5rem" }}>
+          <input
+            type="text"
+            className="prompt-input"
+            style={{ borderRadius: "12px" }}
+            placeholder="Video Project Name (e.g., MyEpicVideo)"
+            value={videoName}
+            onChange={(e) => setVideoName(e.target.value)}
+            disabled={status === "generating_code" || status === "rendering"}
+          />
+        </div>
 
         <div className="tabs-container fade-in">
           <button 

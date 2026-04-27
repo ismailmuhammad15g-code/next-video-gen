@@ -21,6 +21,8 @@ https://www.youtube.com/@ArabianAiSchool
 
 Generated files must import React plus useCurrentFrame, useVideoConfig, interpolate, Easing, and AbsoluteFill from remotion. Every file must include this exact order: imports, a COMPOSITION CONFIG section, an exported compositionConfig object, a PRE-GENERATED DATA section with seededRandom, optional precomputed arrays or objects, a MAIN COMPONENT section, the component, and default export.
 
+CRITICAL: NEVER call registerRoot() or registerComposition() yourself. This is handled by the platform. Only export the component and the config.
+
 CRITICAL: You MUST explicitly export the config object like this: \`export const compositionConfig = {\` (the word 'export' is required!).
 
 Default to 1920 by 1080 when aspect ratio is not specified. Duration must never exceed 10 seconds. FPS is always 30. The compositionConfig id must be unique and use only letters and numbers, never underscores or hyphens.

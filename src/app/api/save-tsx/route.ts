@@ -4,7 +4,7 @@ import path from "path";
 
 export async function POST(req: Request) {
   try {
-    const { code } = await req.json();
+    const { code, videoName } = await req.json();
 
     if (!code) {
       return NextResponse.json({ error: "TSX code is required" }, { status: 400 });
@@ -17,9 +17,9 @@ export async function POST(req: Request) {
       await fs.mkdir(projectsDir, { recursive: true });
     }
 
-    const safeName = "manual_video";
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const filename = `${safeName}_${timestamp}.tsx`;
+    const safeBase = videoName ? videoName.replace(/[^a-z0-9]/gi, '_').toLowerCase() : "manual_video";
+    const filename = `${safeBase}_${timestamp}.tsx`;
     const filepath = path.join(projectsDir, filename);
 
     await fs.writeFile(filepath, code, "utf-8");

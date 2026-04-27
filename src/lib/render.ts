@@ -10,33 +10,33 @@ export async function runRender(taskId: string, filepath: string) {
 
   try {
     let tsxContent = await fs.readFile(filepath, "utf-8");
+    const hasRegisterRoot = tsxContent.includes("registerRoot");
     
-    // Strip registerRoot or registerComposition calls that might conflict with our entry point
-    tsxContent = tsxContent.replace(/registerRoot\s*\([\s\S]*?\);?/g, "");
-    tsxContent = tsxContent.replace(/registerComposition\s*\([\s\S]*?\);?/g, "");
-    
-    // Improved regex with fallbacks
-    const idMatch = tsxContent.match(/id:\s*['"`]([^'"`]+)['"`]/);
-    const fpsMatch = tsxContent.match(/fps:\s*(\d+)/);
-    const widthMatch = tsxContent.match(/width:\s*(\d+)/);
-    const heightMatch = tsxContent.match(/height:\s*(\d+)/);
-    const durationMatch = tsxContent.match(/durationInSeconds:\s*([\d.]+)/);
+    // Improved regex to support both object syntax (height: 1080) and JSX syntax (height={1080})
+    const idMatch = tsxContent.match(/id\s*[:={]\s*['"`]([^'"`]+)['"`]/);
+    const fpsMatch = tsxContent.match(/fps\s*[:={]\s*{?(\d+)}?/);
+    const widthMatch = tsxContent.match(/width\s*[:={]\s*{?(\d+)}?/);
+    const heightMatch = tsxContent.match(/height\s*[:={]\s*{?(\d+)}?/);
+    const durationMatch = tsxContent.match(/durationInSeconds\s*[:={]\s*{?([\d.]+)}?/);
 
     const config = {
       id: idMatch ? idMatch[1] : "GeneratedVideo",
-      fps: fpsMatch ? parseInt(fpsMatch[1]) : 30,
-      width: widthMatch ? parseInt(widthMatch[1]) : 1920,
-      height: heightMatch ? parseInt(heightMatch[1]) : 1080,
-      durationInSeconds: durationMatch ? parseFloat(durationMatch[1]) : 5,
+      fps: Math.max(1, fpsMatch ? parseInt(fpsMatch[1]) : 30),
+      width: Math.max(1, widthMatch ? parseInt(widthMatch[1]) : 1920),
+      height: Math.max(1, heightMatch ? parseInt(heightMatch[1]) : 1080),
+      durationInSeconds: Math.max(0.1, durationMatch ? parseFloat(durationMatch[1]) : 5),
     };
 
     const durationInFrames = Math.round(config.durationInSeconds * config.fps);
 
     const dir = path.dirname(filepath);
     const baseName = path.basename(filepath, ".tsx");
-    
-    const entryPath = path.join(dir, `entry_${baseName}.tsx`);
-    const entryContent = `
+    let entryPath = filepath;
+
+    // If it's not a full root file, we need to create a wrapper entry point
+    if (!hasRegisterRoot) {
+      entryPath = path.join(dir, `entry_${baseName}.tsx`);
+      const entryContent = `
 import { registerRoot } from "remotion";
 import { Composition } from "remotion";
 import GeneratedComponent from "./${baseName}";
@@ -56,8 +56,9 @@ export const RemotionRoot = () => {
 
 registerRoot(RemotionRoot);
 `;
+      await fs.writeFile(entryPath, entryContent);
+    }
 
-    await fs.writeFile(entryPath, entryContent);
 
     task.message = "Bundling project...";
     task.progress = 10;
