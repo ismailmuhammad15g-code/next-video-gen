@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { ArrowRight, Loader2, Video, AlertCircle, Code, Download, Library } from "lucide-react";
+import { ArrowRight, Loader2, Video, AlertCircle, Code, Download, Library, Trash2 } from "lucide-react";
 
 type RenderStatus = "idle" | "generating_code" | "rendering" | "completed" | "error";
 type TabType = "ai" | "tsx";
@@ -18,6 +18,9 @@ export default function Home() {
   const [errorMsg, setErrorMsg] = useState("");
   const [gallery, setGallery] = useState<{name: string, url: string, date: string}[]>([]);
   const [isLoadingGallery, setIsLoadingGallery] = useState(true);
+  const [isFixing, setIsFixing] = useState(false);
+  const [fixStatus, setFixStatus] = useState<"thinking" | "fixing" | "idle">("idle");
+  const [successMsg, setSuccessMsg] = useState("");
   
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -152,6 +155,66 @@ export default function Home() {
     }
   };
 
+  const handleFixCode = async () => {
+    if (!tsxCode.trim() || isFixing) return;
+    
+    setIsFixing(true);
+    setFixStatus("thinking");
+    setSuccessMsg("");
+    setErrorMsg("");
+
+    try {
+      const res = await fetch("/api/fix-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: tsxCode, error: errorMsg }),
+      });
+      
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to fix code");
+      
+      setFixStatus("fixing");
+      // Artificial delay to show "Fixing" state for better UX
+      await new Promise(r => setTimeout(r, 1000));
+
+      setTsxCode(data.fixedCode);
+      setTab("tsx");
+      setStatus("idle");
+      setErrorMsg("");
+      setSuccessMsg("✨ AI has successfully analyzed and fixed your code! You can now try rendering again.");
+      
+      // Clear success msg after 5s
+      setTimeout(() => setSuccessMsg(""), 5000);
+      
+    } catch (err: any) {
+      setErrorMsg("AI Fix failed: " + err.message);
+    } finally {
+      setIsFixing(false);
+      setFixStatus("idle");
+    }
+  };
+
+  const handleDeleteVideo = async (videoName: string) => {
+    if (!confirm(`Are you sure you want to delete ${videoName}? This will remove it from local storage and GitHub.`)) return;
+
+    try {
+      const res = await fetch("/api/delete-video", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: videoName }),
+      });
+      if (res.ok) {
+        fetchGallery();
+      } else {
+        const data = await res.json();
+        alert("Failed to delete: " + data.error);
+      }
+    } catch (e) {
+      console.error("Delete error", e);
+      alert("An error occurred while deleting.");
+    }
+  };
+
   return (
     <main className="container flex flex-col items-center" style={{ minHeight: "100vh", padding: "4rem 2rem" }}>
       <div className="w-full" style={{ maxWidth: "800px" }}>
@@ -198,6 +261,12 @@ export default function Home() {
             TSX Compiler
           </button>
         </div>
+
+        {successMsg && (
+          <div className="card fade-in" style={{ marginBottom: "1.5rem", borderColor: "#00ff88", background: "rgba(0, 255, 136, 0.05)", color: "#00ff88", padding: "1rem" }}>
+            <p style={{ margin: 0, fontWeight: 500 }}>{successMsg}</p>
+          </div>
+        )}
 
         {tab === 'ai' && (
           <form onSubmit={handleAISubmit} className="input-wrapper fade-in">
@@ -281,9 +350,31 @@ export default function Home() {
         )}
 
         {status === "error" && (
-          <div className="card fade-in flex items-center gap-4" style={{ marginTop: "2rem", borderColor: "#ef4444", color: "#ef4444", background: "rgba(239, 68, 68, 0.05)" }}>
-            <AlertCircle size={24} />
-            <p style={{ margin: 0, color: "inherit" }}>{errorMsg}</p>
+          <div className="card fade-in flex flex-col gap-4" style={{ marginTop: "2rem", borderColor: "#ef4444", color: "#ef4444", background: "rgba(239, 68, 68, 0.05)" }}>
+            <div className="flex items-center gap-4">
+              <AlertCircle size={24} />
+              <p style={{ margin: 0, color: "inherit", flex: 1 }}>{errorMsg}</p>
+            </div>
+            {(tab === 'tsx' || tsxCode) && (
+              <button 
+                onClick={handleFixCode}
+                className="btn-secondary"
+                disabled={isFixing}
+                style={{ alignSelf: "flex-end", borderColor: "#ef4444", color: "#ef4444", background: "white" }}
+              >
+                {isFixing ? (
+                  <>
+                    <Loader2 className="animate-spin" size={16} />
+                    {fixStatus === "thinking" ? "Thinking... (Analyzing)" : "Fixing... (Applying Patch)"}
+                  </>
+                ) : (
+                  <>
+                    <Video size={16} />
+                    Fix with AI (ling-2.6)
+                  </>
+                )}
+              </button>
+            )}
           </div>
         )}
 
@@ -341,6 +432,13 @@ export default function Home() {
                       <a href={video.url} download className="text-xs flex items-center gap-1 hover:underline">
                         <Download size={14} /> Download
                       </a>
+                      <button 
+                        onClick={() => handleDeleteVideo(video.name)}
+                        className="text-xs flex items-center gap-1 text-red-500 hover:text-red-700"
+                        style={{ background: "none", border: "none", padding: 0, cursor: "pointer", color: "#ef4444" }}
+                      >
+                        <Trash2 size={14} /> Delete
+                      </button>
                     </div>
                   </div>
                 </div>

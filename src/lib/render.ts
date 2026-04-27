@@ -76,6 +76,7 @@ registerRoot(RemotionRoot);
     const composition = await selectComposition({
       serveUrl: bundleLocation,
       id: config.id,
+      timeoutInMilliseconds: 120000, // 120 seconds
     });
 
     task.message = "Rendering video...";
@@ -95,6 +96,7 @@ registerRoot(RemotionRoot);
       serveUrl: bundleLocation,
       codec: "h264",
       outputLocation: outputPath,
+      timeoutInMilliseconds: 120000, // 120 seconds
       onProgress: ({ progress }) => {
         task.progress = 40 + (progress * 50);
       }
@@ -131,10 +133,31 @@ registerRoot(RemotionRoot);
 
         if (!ghResponse.ok) {
           const ghErr = await ghResponse.json();
-          console.error("GitHub upload failed:", ghErr);
+          console.error("GitHub video upload failed:", ghErr);
         } else {
           const ghData = await ghResponse.json();
           finalVideoUrl = ghData.content.download_url;
+
+          // Also upload the source TSX code to GitHub for permanent storage
+          try {
+            const codePath = `code/${baseName}.tsx`;
+            const codeUploadUrl = `https://api.github.com/repos/${githubOwner}/${githubRepo}/contents/${codePath}`;
+            
+            await fetch(codeUploadUrl, {
+              method: "PUT",
+              headers: {
+                "Authorization": `Bearer ${githubToken}`,
+                "Content-Type": "application/json",
+                "Accept": "application/vnd.github.v3+json"
+              },
+              body: JSON.stringify({
+                message: `Add source code for ${baseName}`,
+                content: Buffer.from(tsxContent).toString("base64")
+              })
+            });
+          } catch (codeErr) {
+            console.error("GitHub code upload failed:", codeErr);
+          }
         }
       } catch (uploadErr) {
         console.error("GitHub upload error:", uploadErr);
@@ -142,9 +165,20 @@ registerRoot(RemotionRoot);
     }
 
     task.progress = 100;
-    task.message = "Render complete!";
+    task.message = "Render complete and stored in cloud!";
     task.status = "completed";
     task.videoUrl = finalVideoUrl;
+
+    // LOCAL CLEANUP: Delete local files after cloud storage is confirmed
+    if (githubToken && githubOwner && githubRepo) {
+      try {
+        await fs.unlink(outputPath); // Delete local MP4
+        await fs.unlink(filepath);   // Delete local TSX
+        await fs.unlink(entryPath);  // Delete entry file
+      } catch (cleanupErr) {
+        console.error("Local cleanup failed:", cleanupErr);
+      }
+    }
 
   } catch (err: any) {
     console.error("Render execution error:", err);

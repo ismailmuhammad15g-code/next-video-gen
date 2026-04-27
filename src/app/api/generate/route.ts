@@ -90,9 +90,8 @@ export async function POST(req: Request) {
       await fs.mkdir(projectsDir, { recursive: true });
     }
 
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const safeBase = videoName ? videoName.replace(/[^a-z0-9]/gi, '_').toLowerCase() : "ai_video";
-    const filename = `${safeBase}_${timestamp}.tsx`;
+    const safeBase = videoName ? videoName.replace(/[^a-z0-9]/gi, '_').toLowerCase() : `ai_video_${Date.now()}`;
+    const filename = `${safeBase}.tsx`;
     const filepath = path.join(projectsDir, filename);
 
     await fs.writeFile(filepath, code, "utf-8");
